@@ -1,71 +1,45 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, ExternalLink, RefreshCw, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, FileDown, Loader2, RefreshCw, Send, Sparkles, X } from 'lucide-react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { sowChatApi } from '../api/services';
+import type { SowChatEvent } from '../types/api';
 
-/**
- * Base del chat agéntico de FlexGPT. Configurable para apuntar a otro modelo o instancia.
- */
-const CHAT_URL =
-  import.meta.env.VITE_FLEXGPT_CHAT_URL ?? 'https://green.flexgpt.co/?model=generador-sow-mcp';
-
-/**
- * ¿Embeber el chat en un iframe (experiencia buscada) o abrirlo en ventana propia?
- *
- * Embebido por defecto. La contrapartida está del lado de FlexGPT: su cookie de sesión solo
- * viaja a un iframe de otro sitio si está marcada `SameSite=None; Secure`. FlexGPT corre
- * Open WebUI, que expone exactamente esas dos opciones:
- *
- *     WEBUI_SESSION_COOKIE_SAME_SITE=none
- *     WEBUI_SESSION_COOKIE_SECURE=true
- *
- * Sin eso, el chat embebido muestra la pantalla de login aunque el usuario ya esté autenticado
- * en FlexGPT; el botón "Abrir aparte" de la cabecera es la salida mientras tanto.
- */
-export const sowChatEmbedded = import.meta.env.VITE_FLEXGPT_EMBED !== 'false';
-
-/**
- * Mensaje con el que el comercial arranca el chat. Corto y en el mismo formato con el que ya le
- * hablan al agente; todo el instructivo vive en el **system prompt** del agente en FlexGPT
- * (`FLEXGPT-SYSTEM-PROMPT.md` en el repo del API), que es donde manda de verdad.
- */
+/** Primer mensaje: el mismo pedido corto que los comerciales ya le hacían al agente. */
 export function sowChatMessage(numero: string): string {
   return `Genera el SOW para ${numero}`;
 }
 
-/**
- * URL del chat: solo el modelo. **No lleva el parámetro `q` a propósito.**
- *
- * `q` es el único parámetro de Open WebUI que rellena el mensaje, y según su documentación lo
- * *envía solo* apenas carga la página. Ese autoenvío llegaba antes de que Open WebUI terminara
- * de registrar el tool server de SmartBID, así que el modelo respondía sin las herramientas del
- * MCP: decía no encontrar la cotización aunque estuviera todo bien configurado.
- *
- * No hay parámetro que rellene sin enviar, y escribir en la caja desde acá tampoco se puede: el
- * iframe es de otro dominio. Por eso el chat abre limpio y el mensaje se deja en el portapapeles
- * — para cuando el comercial lo pega, las herramientas ya están cargadas.
- */
-export function buildSowChatUrl(): string {
-  return CHAT_URL;
-}
+/** Cómo se le cuenta al comercial qué está haciendo el agente con cada herramienta de SmartBid. */
+const TOOL_LABEL: Record<string, string> = {
+  buscar_cotizaciones: 'Buscando cotizaciones',
+  obtener_cotizacion: 'Leyendo la cotización',
+  obtener_plantilla_sow: 'Revisando la plantilla del SOW',
+  generar_sow: 'Generando el Word',
+};
+
+type ChatItem =
+  | { kind: 'user'; id: string; text: string }
+  | { kind: 'agent'; id: string; text: string }
+  | { kind: 'tool'; id: string; tool: string; status: string }
+  | { kind: 'error'; id: string; text: string };
 
 /**
- * Abre el chat en una ventana propia. Devuelve false si el navegador bloqueó el emergente,
- * para que la pantalla que lo llama avise en vez de quedarse en silencio.
+ * El enlace del Word que devuelve generar_sow se muestra como botón: es lo que el comercial vino
+ * a buscar. El resto de los enlaces abre en otra pestaña para no perder el chat.
  */
-export function openSowChatWindow(numero: string): boolean {
-  const width = Math.min(1180, Math.round(window.screen.availWidth * 0.9));
-  const height = Math.min(880, Math.round(window.screen.availHeight * 0.9));
-  const left = Math.round((window.screen.availWidth - width) / 2);
-  const top = Math.round((window.screen.availHeight - height) / 2);
-
-  const win = window.open(
-    buildSowChatUrl(),
-    `smartbid-sow-${numero}`,
-    `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`,
-  );
-
-  win?.focus();
-  return win != null;
-}
+const markdown: Components = {
+  a: ({ href, children }) =>
+    href?.includes('/sow/descargar/') ? (
+      <a className="sow-chat-download" href={href} target="_blank" rel="noopener noreferrer">
+        <FileDown size={16} /> Descargar Word
+      </a>
+    ) : (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ),
+};
 
 interface SowChatModalProps {
   quotationNumber: string;
@@ -74,43 +48,112 @@ interface SowChatModalProps {
 }
 
 /**
- * Chat embebido: es la experiencia buscada, con el asistente dentro de SmartBid.
- * Si FlexGPT todavía no permite la cookie cross-site, aquí se verá su pantalla de login y el
- * botón "Abrir aparte" resuelve el caso sin salir del flujo (ver sowChatEmbedded).
+ * Chat del SOW dentro de SmartBid. Conversa con el agente de SOW de la plataforma de Claude a
+ * través del API de SmartBid, que es quien guarda la key: el navegador nunca habla con Claude.
+ * Cada apertura es una conversación nueva; al cerrar, se corta lo que esté en curso.
  */
 export function SowChatModal({ quotationNumber, clientName, onClose }: SowChatModalProps) {
-  const [copied, setCopied] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [items, setItems] = useState<ChatItem[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [conversation, setConversation] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
-  /**
-   * Remontar el iframe lo obliga a pedir la página de nuevo. Sirve después de tocar la
-   * configuración en FlexGPT —conectar el tool server, cambiar el filtro de funciones— para no
-   * tener que cerrar y reabrir el modal.
-   *
-   * Ojo: NO arregla la sesión. Si la cookie de FlexGPT no entra al iframe (SameSite=Lax), acá
-   * nunca vas a estar logueado, y recargar mil veces da lo mismo — eso se resuelve del lado de
-   * ellos con WEBUI_SESSION_COOKIE_SAME_SITE=none.
-   */
-  const [reloadKey, setReloadKey] = useState(0);
-  const chatUrl = buildSowChatUrl();
+  const apply = useCallback((e: SowChatEvent) => {
+    setItems((prev) => {
+      const id = e.id ?? crypto.randomUUID();
+      switch (e.tipo) {
+        case 'parcial': {
+          const i = prev.findIndex((x) => x.kind === 'agent' && x.id === id);
+          if (i < 0) return [...prev, { kind: 'agent', id, text: e.texto ?? '' }];
+          const next = [...prev];
+          const item = next[i] as Extract<ChatItem, { kind: 'agent' }>;
+          next[i] = { ...item, text: item.text + (e.texto ?? '') };
+          return next;
+        }
+        case 'mensaje': {
+          // El texto definitivo reemplaza la vista previa, que puede haber quedado incompleta.
+          const i = prev.findIndex((x) => x.kind === 'agent' && x.id === id);
+          const item: ChatItem = { kind: 'agent', id, text: e.texto ?? '' };
+          if (i < 0) return [...prev, item];
+          const next = [...prev];
+          next[i] = item;
+          return next;
+        }
+        case 'herramienta': {
+          const i = prev.findIndex((x) => x.kind === 'tool' && x.id === id);
+          const item: ChatItem = { kind: 'tool', id, tool: e.herramienta ?? '', status: e.texto ?? 'usando' };
+          if (i < 0) return [...prev, item];
+          const next = [...prev];
+          next[i] = item;
+          return next;
+        }
+        case 'error':
+          return [...prev, { kind: 'error', id, text: e.texto ?? 'Ocurrió un error.' }];
+        default:
+          return prev;
+      }
+    });
+  }, []);
 
-  const message = useMemo(() => sowChatMessage(quotationNumber), [quotationNumber]);
+  const send = useCallback(
+    async (session: string, text: string) => {
+      setItems((prev) => [...prev, { kind: 'user', id: crypto.randomUUID(), text }]);
+      setBusy(true);
+      const abort = new AbortController();
+      abortRef.current = abort;
+      try {
+        await sowChatApi.send(session, text, apply, abort.signal);
+      } catch (err) {
+        if (!abort.signal.aborted) {
+          apply({ tipo: 'error', texto: err instanceof Error ? err.message : 'No se pudo enviar el mensaje.' });
+        }
+      } finally {
+        if (abortRef.current === abort) {
+          abortRef.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [apply],
+  );
 
-  const copyMessage = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      return true;
-    } catch {
-      return false; // sin permiso de portapapeles: el texto está a la vista para copiarlo a mano
-    }
-  }, [message]);
-
-  // Intento al abrir, para que el comercial solo tenga que pegar. Si el navegador lo rechaza
-  // por falta de interacción, queda el botón — por eso el texto también se muestra.
+  // Conversación nueva al abrir (y con "Nueva conversación"): sesión y pedido inicial del SOW.
   useEffect(() => {
-    void copyMessage();
-  }, [copyMessage]);
+    let cancelled = false;
+    setItems([]);
+    setSessionId(null);
+    setBusy(true);
+    sowChatApi
+      .start(quotationNumber)
+      .then(({ sesionId }) => {
+        if (cancelled) return;
+        setSessionId(sesionId);
+        void send(sesionId, sowChatMessage(quotationNumber));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setBusy(false);
+        apply({ tipo: 'error', texto: err instanceof Error ? err.message : 'No se pudo abrir el chat.' });
+      });
+    return () => {
+      cancelled = true;
+      abortRef.current?.abort();
+    };
+  }, [quotationNumber, conversation, send, apply]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [items]);
+
+  function submit() {
+    const text = draft.trim();
+    if (!text || busy || !sessionId) return;
+    setDraft('');
+    void send(sessionId, text);
+  }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -129,25 +172,14 @@ export function SowChatModal({ quotationNumber, clientName, onClose }: SowChatMo
           <div className="sow-chat-actions">
             <button
               className="sow-chat-btn"
-              title="Copiar el mensaje para pegarlo en el chat"
-              onClick={() => void copyMessage()}
+              title="Empezar de nuevo con esta cotización"
+              disabled={busy && !sessionId}
+              onClick={() => {
+                abortRef.current?.abort();
+                setConversation((c) => c + 1);
+              }}
             >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? 'Copiado' : 'Copiar mensaje'}
-            </button>
-            <button
-              className="sow-chat-btn"
-              title="Recargar el chat (útil tras cambiar la configuración en FlexGPT)"
-              onClick={() => setReloadKey((k) => k + 1)}
-            >
-              <RefreshCw size={15} /> Recargar
-            </button>
-            <button
-              className="sow-chat-btn"
-              title="Abrir en una ventana propia (mantiene tu sesión de FlexGPT)"
-              onClick={() => openSowChatWindow(quotationNumber)}
-            >
-              <ExternalLink size={15} /> Abrir aparte
+              <RefreshCw size={15} /> Nueva conversación
             </button>
             <button className="sow-chat-btn icon-only" title="Cerrar" onClick={onClose}>
               <X size={17} />
@@ -155,18 +187,71 @@ export function SowChatModal({ quotationNumber, clientName, onClose }: SowChatMo
           </div>
         </header>
 
-        <p className="sow-chat-hint">
-          Pegá este mensaje en el chat y enviá:<code>{message}</code>
-          <span>{copied ? 'Ya lo copiamos al portapapeles.' : 'Usá "Copiar mensaje".'}</span>
-        </p>
+        <div className="sow-chat-log">
+          {items.map((item) => {
+            switch (item.kind) {
+              case 'user':
+                return (
+                  <div key={item.id} className="sow-msg sow-msg-user">
+                    {item.text}
+                  </div>
+                );
+              case 'agent':
+                return (
+                  <div key={item.id} className="sow-msg sow-msg-agent">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdown}>
+                      {item.text}
+                    </ReactMarkdown>
+                  </div>
+                );
+              case 'tool':
+                return (
+                  <div key={item.id} className={`sow-tool sow-tool-${item.status}`}>
+                    {item.status === 'usando' ? (
+                      <Loader2 size={14} className="spin" />
+                    ) : item.status === 'listo' ? (
+                      <Check size={14} />
+                    ) : (
+                      <X size={14} />
+                    )}
+                    {TOOL_LABEL[item.tool] ?? item.tool}
+                    {item.status === 'usando' ? '…' : item.status === 'error' ? ' (falló)' : ''}
+                  </div>
+                );
+              case 'error':
+                return (
+                  <div key={item.id} className="sow-msg sow-msg-error">
+                    {item.text}
+                  </div>
+                );
+            }
+          })}
+          {busy && (
+            <div className="sow-typing">
+              <Loader2 size={14} className="spin" /> {sessionId ? 'Trabajando…' : 'Abriendo el chat…'}
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
 
-        <iframe
-          key={reloadKey}
-          className="sow-chat-frame"
-          src={chatUrl}
-          title={`Generador de SOW · ${quotationNumber}`}
-          allow="clipboard-write; microphone"
-        />
+        <footer className="sow-chat-input">
+          <textarea
+            value={draft}
+            placeholder={busy ? 'Esperá a que termine…' : 'Pedí un ajuste, por ejemplo: «enfocá el alcance en replicación»'}
+            rows={2}
+            disabled={!sessionId}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <button className="btn-primary" title="Enviar" disabled={busy || !sessionId || !draft.trim()} onClick={submit}>
+            <Send size={16} />
+          </button>
+        </footer>
       </div>
     </div>
   );

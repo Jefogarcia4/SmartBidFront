@@ -36,6 +36,7 @@ import type {
   CatalogCompareApplyResult,
   CatalogCompareResult,
   CatalogCompareSelection,
+  SowChatEvent,
 } from '../types/api';
 
 export const authApi = {
@@ -78,6 +79,20 @@ export const authApi = {
 };
 
 /** API keys personales para la integración con FlexGPT. */
+/** Chat del SOW con el agente de Claude. El servidor guarda la key: el navegador nunca habla con Claude. */
+export const sowChatApi = {
+  /** Abre una conversación nueva para la cotización. */
+  start: (numero: string) => http.post<{ sesionId: string }>('/api/sow-chat/sesiones', { numero }),
+  /** Envía un mensaje; `onEvent` recibe lo que el agente va produciendo hasta terminar su turno. */
+  send: (sesionId: string, texto: string, onEvent: (e: SowChatEvent) => void, signal?: AbortSignal) =>
+    http.eventStream<SowChatEvent>(
+      `/api/sow-chat/sesiones/${encodeURIComponent(sesionId)}/mensajes`,
+      { texto },
+      onEvent,
+      signal,
+    ),
+};
+
 export const apiKeysApi = {
   mine: () => http.get<ApiKeyDto[]>('/api/apikeys'),
   /** El valor en claro solo viene en esta respuesta; después solo queda su hash. */

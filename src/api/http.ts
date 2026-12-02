@@ -87,8 +87,52 @@ async function requestBlob(path: string): Promise<Blob> {
   return res.blob();
 }
 
+/**
+ * POST que responde con server-sent events (el chat del SOW). Llama a `onEvent` con cada línea
+ * `data:` ya parseada, a medida que llegan, y termina cuando el servidor cierra el stream.
+ *
+ * No se usa EventSource porque solo hace GET y no deja mandar el header Authorization.
+ */
+async function requestEventStream<T>(
+  path: string,
+  body: unknown,
+  onEvent: (event: T) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
+  const token = tokenStore.get();
+  if (token) headers.set('Authorization', token);
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers,
+    signal,
+  });
+  if (!res.ok) throw await errorDe(res);
+  if (!res.body) return;
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    // Un evento termina en línea en blanco; lo que quede después es el comienzo del siguiente.
+    let end;
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      for (const line of chunk.split('\n')) {
+        if (line.startsWith('data: ')) onEvent(JSON.parse(line.slice(6)) as T);
+      }
+    }
+  }
+}
+
 export const http = {
   get: <T>(path: string) => request<T>(path),
+  eventStream: requestEventStream,
   blob: (path: string) => requestBlob(path),
   form: <T>(path: string, form: FormData) => requestForm<T>(path, form),
   post: <T>(path: string, body?: unknown) =>

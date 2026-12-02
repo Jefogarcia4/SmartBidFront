@@ -455,3 +455,19 @@ export interface CatalogCompareApplyResult {
   addOnLinks: number;
   ignored: number;
 }
+
+// ---------- Chat del SOW ----------
+
+/**
+ * Lo que el servidor manda mientras el agente de SOW trabaja (ver SowChatEvent en el API).
+ * - `parcial`: trozo del texto en curso; se acumula por `id` y puede quedar incompleto.
+ * - `mensaje`: texto definitivo de ese `id`; reemplaza lo acumulado.
+ * - `herramienta`: el agente usa una herramienta de SmartBid (`texto`: usando | listo | error).
+ * - `fin`: terminó su turno. `error`: no pudo; `texto` se muestra tal cual.
+ */
+export interface SowChatEvent {
+  tipo: 'parcial' | 'mensaje' | 'herramienta' | 'fin' | 'error';
+  id?: string;
+  texto?: string;
+  herramienta?: string;
+}

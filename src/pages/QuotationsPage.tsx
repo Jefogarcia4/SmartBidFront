@@ -7,7 +7,7 @@ import { quotationsApi } from '../api/services';
 import { QUOTATION_STATUSES } from '../types/api';
 import type { QuotationDto, QuotationListItemDto } from '../types/api';
 import { Pagination, usePagination } from '../components/Pagination';
-import { SowChatModal, openSowChatWindow, sowChatEmbedded } from '../components/SowChatModal';
+import { SowChatModal } from '../components/SowChatModal';
 import { money } from '../utils/format';
 import { descargarWordEstandar } from '../utils/download';
 
@@ -44,18 +44,9 @@ export function QuotationsPage({ onBack }: QuotationsPageProps) {
 
   const notify = (text: string, error?: boolean) => setToast({ text, error });
 
-  /**
-   * Abre el generador de SOW. Por defecto en ventana propia: dentro de un iframe la sesión de
-   * FlexGPT no viaja y el chat vuelve a pedir credenciales (ver SowChatModal).
-   */
+  /** Abre el chat del SOW de una cotización. */
   function openSow(number: string, clientName: string) {
-    if (sowChatEmbedded) {
-      setSowChat({ number, clientName });
-      return;
-    }
-    if (!openSowChatWindow(number)) {
-      notify('El navegador bloqueó la ventana del asistente. Permití las ventanas emergentes de este sitio.', true);
-    }
+    setSowChat({ number, clientName });
   }
 
   async function load() {

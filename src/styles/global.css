@@ -574,15 +574,57 @@ button.user-chip.open {
   flex-shrink: 0;
 }
 
-.catalog-search input {
+/* Filtros fijados + lo que se está escribiendo. Con muchos filtros la caja crece hacia abajo
+   en vez de recortarlos. */
+.catalog-search-field {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.catalog-search input {
+  flex: 1;
+  /* Si no cabe al lado de los filtros, baja a su propia línea en vez de quedar diminuta */
+  min-width: 180px;
   border: none;
   outline: none;
   background: transparent;
   color: var(--text);
   font-size: 13.5px;
-  padding: 13px 0;
+  padding: 7px 0;
+}
+
+.search-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  background: var(--purple-100);
+  color: var(--purple-600);
+  border: 1px solid var(--purple-200);
+  border-radius: 999px;
+  padding: 3px 4px 3px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.search-tag button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.search-tag button:hover {
+  background: var(--purple-200);
 }
 
 .catalog-search input::placeholder {

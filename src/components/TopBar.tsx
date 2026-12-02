@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Server,
-  ClipboardList,
-  Users,
-  Bot,
-  Shield,
   LayoutGrid,
   LogOut,
   Settings,
@@ -16,6 +11,7 @@ import {
 import type { CategoryDto } from '../types/api';
 import { useAuth } from '../context/AuthContext';
 import { Brand } from './Brand';
+import { CategoryIcon } from './CategoryIcon';
 
 /**
  * Cotizador de Wasabi: aplicación aparte, fuera de SmartBid. Configurable por si cambia de
@@ -24,14 +20,6 @@ import { Brand } from './Brand';
 const WASABI_URL =
   import.meta.env.VITE_WASABI_URL ??
   'https://wappcotiwasabigcssprd-f4a7h4h5bgeaama7.eastus2-01.azurewebsites.net/';
-
-const ICONS: Record<string, typeof Server> = {
-  server: Server,
-  tasks: ClipboardList,
-  users: Users,
-  robot: Bot,
-  shield: Shield,
-};
 
 interface TopBarProps {
   categories: CategoryDto[];
@@ -132,7 +120,6 @@ export function TopBar({
             ) : (
               <div className="launcher-grid">
                 {categories.map((c) => {
-                  const Icon = ICONS[c.icon ?? ''] ?? LayoutGrid;
                   return (
                     <button
                       key={c.categoryId}
@@ -141,9 +128,7 @@ export function TopBar({
                       role="menuitem"
                       title={c.description ?? c.name}
                     >
-                      <span className="launcher-item-icon">
-                        <Icon size={22} />
-                      </span>
+                      <CategoryIcon icon={c.icon} />
                       <span className="launcher-item-name">{c.name}</span>
                       {c.description && (
                         <span className="launcher-item-desc">{c.description}</span>

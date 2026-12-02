@@ -4,6 +4,7 @@ import { Plus, Pencil, X } from 'lucide-react';
 import { catalogApi } from '../../api/services';
 import type { CategoryDto, SubcategoryDto } from '../../types/api';
 import { Pagination, usePagination } from '../../components/Pagination';
+import { CATEGORY_ICON_KEYS } from '../../components/CategoryIcon';
 
 interface Props {
   notify: (text: string, error?: boolean) => void;
@@ -266,7 +267,7 @@ export function CategoriesAdmin({ notify }: Props) {
                   />
                 </div>
                 <div className="field">
-                  <label>ICONO (server, tasks, users, robot, shield)</label>
+                  <label>ICONO ({CATEGORY_ICON_KEYS.join(', ')})</label>
                   <input
                     value={catForm.icon}
                     onChange={(e) => setCatForm({ ...catForm, icon: e.target.value })}

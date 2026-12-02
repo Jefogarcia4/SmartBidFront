@@ -323,6 +323,46 @@ textarea {
   box-shadow: 0 4px 12px rgba(95, 16, 210, 0.25);
 }
 
+/* Baldosa de capacidad, como en el portafolio de Green: degradado del color de la capacidad
+   (--c, lo pone CategoryIcon), brillo arriba y sombra teñida. */
+.launcher-item-icon.cat-tile {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(
+    130% 120% at 28% 12%,
+    color-mix(in oklab, var(--c) 62%, #fff) 0%,
+    var(--c) 46%,
+    color-mix(in oklab, var(--c) 58%, #000) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.45),
+    0 8px 18px -8px var(--c);
+}
+
+.launcher-item-icon.cat-tile::after {
+  content: '';
+  position: absolute;
+  inset: 12% 14% auto;
+  height: 36%;
+  border-radius: 999px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.28), transparent);
+  filter: blur(2px);
+}
+
+.cat-glyph {
+  width: 66%;
+  height: 66%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.cat-glyph .s2 { opacity: 0.55; }
+.cat-glyph .f { fill: currentColor; stroke: none; }
+.cat-glyph .dash { stroke-dasharray: 2 3.1; }
+
 .launcher-item-name {
   font-size: 13px;
   font-weight: 700;

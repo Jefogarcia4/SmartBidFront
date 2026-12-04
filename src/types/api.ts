@@ -471,3 +471,22 @@ export interface SowChatEvent {
   texto?: string;
   herramienta?: string;
 }
+
+// ---------- Administración de usuarios ----------
+
+export type RoleCode = 'ADMIN' | 'SALES' | 'VIEWER';
+
+export interface UserAdminDto {
+  userId: number;
+  fullName: string;
+  email: string;
+  roleCode: RoleCode;
+  roleName: string;
+  isActive: boolean;
+  /** "Local" (usuario y contraseña) o el proveedor SSO, p. ej. Office 365. */
+  authProvider: string;
+  lastLoginAt: string | null;
+  createdAt: string;
+  quotations: number;
+  lastQuotationDate: string | null;
+}

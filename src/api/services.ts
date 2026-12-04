@@ -37,6 +37,8 @@ import type {
   CatalogCompareResult,
   CatalogCompareSelection,
   SowChatEvent,
+  RoleCode,
+  UserAdminDto,
 } from '../types/api';
 
 export const authApi = {
@@ -79,6 +81,14 @@ export const authApi = {
 };
 
 /** API keys personales para la integración con FlexGPT. */
+/** Usuarios para el ADMIN. Sus cotizaciones se piden con quotationsApi.search({ userId }). */
+export const adminUsersApi = {
+  list: () => http.get<UserAdminDto[]>('/api/admin/users'),
+  /** Rige desde la siguiente petición del usuario; él lo verá al recargar. */
+  changeRole: (userId: number, role: RoleCode) =>
+    http.put<UserAdminDto>(`/api/admin/users/${userId}/role`, { role }),
+};
+
 /** Chat del SOW con el agente de Claude. El servidor guarda la key: el navegador nunca habla con Claude. */
 export const sowChatApi = {
   /** Abre una conversación nueva para la cotización. */

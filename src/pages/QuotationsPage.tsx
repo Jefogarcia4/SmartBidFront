@@ -1,25 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, FileText, FileDown, LogOut, X, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeft, FileText, LogOut, RefreshCw, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Brand } from '../components/Brand';
 import { AppFooter } from '../components/AppFooter';
 import { quotationsApi } from '../api/services';
 import { QUOTATION_STATUSES } from '../types/api';
-import type { QuotationDto, QuotationListItemDto } from '../types/api';
+import type { QuotationListItemDto } from '../types/api';
 import { Pagination, usePagination } from '../components/Pagination';
 import { SowChatModal } from '../components/SowChatModal';
+import { QuotationDetailModal, STATUS_CLASS } from '../components/QuotationDetailModal';
 import { money } from '../utils/format';
-import { descargarWordEstandar } from '../utils/download';
-
-const STATUS_CLASS: Record<string, string> = {
-  Borrador: 'draft',
-  'En Revision': 'review',
-  'En Revisión': 'review',
-  Enviada: 'sent',
-  Aceptada: 'accepted',
-  Rechazada: 'rejected',
-  Expirada: 'expired',
-};
 
 interface QuotationsPageProps {
   onBack: () => void;
@@ -32,11 +22,7 @@ export function QuotationsPage({ onBack }: QuotationsPageProps) {
   const [statusId, setStatusId] = useState<number | ''>('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const [detail, setDetail] = useState<QuotationDto | null>(null);
-  const [newStatus, setNewStatus] = useState<number | ''>('');
-  const [statusNote, setStatusNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [docLoading, setDocLoading] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   // Cotización cuyo chat de SOW está abierto (número + cliente, que es lo único que necesita).
   const [sowChat, setSowChat] = useState<{ number: string; clientName: string } | null>(null);
@@ -78,43 +64,6 @@ export function QuotationsPage({ onBack }: QuotationsPageProps) {
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
-
-  async function openDetail(id: number) {
-    try {
-      const q = await quotationsApi.get(id);
-      setDetail(q);
-      setNewStatus('');
-      setStatusNote('');
-    } catch {
-      notify('Error cargando el detalle', true);
-    }
-  }
-
-  async function changeStatus() {
-    if (!detail || newStatus === '') return;
-    setSaving(true);
-    try {
-      const updated = await quotationsApi.changeStatus(detail.quotationId, {
-        statusId: newStatus,
-        note: statusNote || null,
-      });
-      setDetail(updated);
-      notify(`Estado actualizado a ${updated.statusName}`);
-      await load();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Error cambiando el estado', true);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function generateDocument() {
-    if (!detail) return;
-    setDocLoading(true);
-    const ok = await descargarWordEstandar(detail.quotationId, detail.number);
-    setDocLoading(false);
-    notify(ok ? 'Documento Word generado' : 'Error generando el documento', !ok);
-  }
 
   const initials = (user?.fullName ?? '?')
     .split(' ')
@@ -200,7 +149,7 @@ export function QuotationsPage({ onBack }: QuotationsPageProps) {
                   <tr
                     key={q.quotationId}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => void openDetail(q.quotationId)}
+                    onClick={() => setDetailId(q.quotationId)}
                   >
                     <td className="cell-id">{q.number}</td>
                     <td style={{ fontWeight: 600 }}>{q.clientName}</td>
@@ -240,118 +189,14 @@ export function QuotationsPage({ onBack }: QuotationsPageProps) {
       <AppFooter />
 
       {/* --- Detalle de cotización --- */}
-      {detail && (
-        <div className="modal-overlay" onClick={() => setDetail(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640 }}>
-            <div className="modal-header">
-              {detail.number} — {detail.clientName}
-              <button className="modal-close" onClick={() => setDetail(null)}>
-                <X size={15} />
-              </button>
-            </div>
-            <div className="modal-body">
-              <div className="modal-summary">
-                <span>
-                  Estado:{' '}
-                  <span className={`status-badge ${STATUS_CLASS[detail.statusName] ?? 'draft'}`}>
-                    {detail.statusName}
-                  </span>
-                </span>
-                <span className="muted">
-                  {detail.creationDate} → {detail.validityDate}
-                </span>
-              </div>
-
-              <table className="product-table">
-                <thead>
-                  <tr>
-                    <th>Ítem</th>
-                    <th style={{ textAlign: 'center' }}>Cant.</th>
-                    <th style={{ textAlign: 'right' }}>Precio COP</th>
-                    <th style={{ textAlign: 'right' }}>Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.items.map((i) => (
-                    <tr key={i.quotationItemId}>
-                      <td>
-                        <span style={{ paddingLeft: i.isAddOn && i.parentItemId ? 18 : 0 }}>
-                          {i.isAddOn && i.parentItemId ? '↳ ' : ''}
-                          <strong>{i.productCode}</strong> {i.productName}
-                          {i.isAddOn && <span className="badge-addon"> Add-on</span>}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>{i.quantity}</td>
-                      <td className="cell-cost">{money(i.unitPriceCOP)}</td>
-                      <td className="cell-cost">
-                        <span className="cost-total">{money(i.lineSubtotalCOP)}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="modal-summary">
-                <span>
-                  Subtotal {money(detail.subtotalCOP)} · Desc. {detail.discountPercent}% (−
-                  {money(detail.discountAmountCOP)})
-                </span>
-                <strong>
-                  {money(detail.totalCOP)}
-                </strong>
-              </div>
-
-              <div className="panel-title" style={{ padding: '4px 0 0' }}>
-                Documento de cotización
-              </div>
-              <div className="admin-toolbar">
-                <button
-                  className="btn-add"
-                  onClick={() => openSow(detail.number, detail.clientName)}
-                >
-                  <Sparkles size={14} /> Generar SOW con IA
-                </button>
-                <button className="btn-secondary" disabled={docLoading} onClick={() => void generateDocument()}>
-                  <FileDown size={14} /> {docLoading ? 'Generando…' : 'Word estándar (Borrador)'}
-                </button>
-              </div>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Con IA: el asistente lee la cotización por el MCP y redacta el alcance conversando
-                con vos. Word estándar (Borrador): descarga directa con la plantilla del sistema.
-              </span>
-
-              <div className="panel-title" style={{ padding: '4px 0 0' }}>
-                Cambiar estado
-              </div>
-              <div className="admin-toolbar">
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value === '' ? '' : Number(e.target.value))}
-                >
-                  <option value="">Nuevo estado…</option>
-                  {QUOTATION_STATUSES.filter((s) => s.id !== detail.statusId).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  placeholder="Nota (opcional)"
-                  value={statusNote}
-                  onChange={(e) => setStatusNote(e.target.value)}
-                  style={{ flex: 1 }}
-                />
-                <button
-                  className="btn-add"
-                  disabled={saving || newStatus === ''}
-                  onClick={() => void changeStatus()}
-                >
-                  {saving ? 'Guardando…' : 'Aplicar'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {detailId != null && (
+        <QuotationDetailModal
+          quotationId={detailId}
+          onClose={() => setDetailId(null)}
+          onOpenSow={openSow}
+          notify={notify}
+          onChanged={() => void load()}
+        />
       )}
 
       {sowChat && (

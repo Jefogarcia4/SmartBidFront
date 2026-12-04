@@ -1551,12 +1551,283 @@ button.user-chip.open {
 }
 
 /* ============ Admin module ============ */
-.admin-body {
+.admin-topbar-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--purple-800);
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+/* Menú lateral fijo + contenido. El menú queda a la vista mientras se recorre una tabla larga. */
+.admin-layout {
   flex: 1;
-  padding: 18px 24px;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  align-items: start;
+  /* Sin esto, en una columna la grilla reparte el alto sobrante entre las filas y deja un
+     hueco entre el menú y el contenido. */
+  align-content: start;
+}
+
+.admin-nav {
+  position: sticky;
+  top: 66px;
+  align-self: start;
+  min-height: calc(100vh - 66px);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-nav-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 12px 6px;
+}
+
+.admin-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav-item svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.admin-nav-item:hover {
+  background: var(--bg);
+  color: var(--purple-600);
+}
+
+.admin-nav-item:hover svg {
+  color: var(--purple-600);
+}
+
+.admin-nav-item.active {
+  background: var(--purple-100);
+  color: var(--purple-800);
+  font-weight: 700;
+}
+
+.admin-nav-item.active svg {
+  color: var(--purple-600);
+}
+
+/* Marca de la sección activa sobre el borde izquierdo */
+.admin-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--gradient);
+}
+
+.admin-main {
+  min-width: 0;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-heading-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--gradient-soft);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(95, 16, 210, 0.25);
+}
+
+.admin-heading h1 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+}
+
+.admin-heading p {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 2px 0 0;
+}
+
+.admin-body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* En pantallas angostas el menú pasa a una fila que se desplaza de lado */
+@media (max-width: 900px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-nav {
+    position: static;
+    min-height: 0;
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+  }
+
+  .admin-nav-group {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .admin-nav-title {
+    display: none;
+  }
+
+  .admin-nav-item {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .admin-nav-item.active::before {
+    display: none;
+  }
+
+  .admin-main {
+    padding: 18px 16px;
+  }
+
+  /* Las tablas anchas se desplazan dentro de su tarjeta en vez de cortarse */
+  .admin-main .catalog-card {
+    overflow-x: auto;
+  }
+
+  .admin-topbar-title {
+    display: none;
+  }
+}
+
+/* Botón chico para acciones dentro de una fila de tabla */
+.btn-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-row:hover:not(:disabled) {
+  border-color: var(--purple-400);
+  color: var(--purple-600);
+}
+
+.btn-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Selector de rol de cada usuario: píldora del color del rol, con flecha propia */
+.role-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  padding: 6px 30px 6px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 11px;
+  /* Chevron en el color del texto de cada rol */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235f10d2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.role-select[data-role='ADMIN'] {
+  background-color: var(--purple-100);
+  color: var(--purple-800);
+}
+
+.role-select[data-role='SALES'] {
+  background-color: #e6efff;
+  color: #1f4fae;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%231f4fae' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.role-select[data-role='VIEWER'] {
+  background-color: #eeedf3;
+  color: #5b5770;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235b5770' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.role-select:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+.role-select:focus-visible {
+  box-shadow: 0 0 0 3px rgba(170, 120, 245, 0.3);
+}
+
+/* El propio usuario no puede cambiarse el rol: se muestra fijo, sin flecha */
+.role-select:disabled {
+  cursor: default;
+  background-image: none;
+  padding-right: 13px;
+  opacity: 0.85;
+}
+
+.role-select option {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .admin-toolbar {

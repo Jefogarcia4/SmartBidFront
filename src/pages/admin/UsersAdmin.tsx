@@ -141,6 +141,8 @@ export function UsersAdmin({ notify }: Props) {
                     </td>
                     <td>
                       <select
+                        className="role-select"
+                        data-role={u.roleCode}
                         value={u.roleCode}
                         disabled={isMe || changing === u.userId}
                         title={isMe ? 'No podés cambiar tu propio rol' : 'Cambiar el rol'}
@@ -165,8 +167,8 @@ export function UsersAdmin({ notify }: Props) {
                       )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <button className="btn-secondary" disabled={u.quotations === 0} onClick={() => setQuotesOf(u)}>
-                        <FileText size={14} /> Ver
+                      <button className="btn-row" disabled={u.quotations === 0} onClick={() => setQuotesOf(u)}>
+                        <FileText size={13} /> Ver
                       </button>
                     </td>
                   </tr>

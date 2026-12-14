@@ -4,14 +4,17 @@ import { Bot, ClipboardList, LayoutGrid, Server, Shield, Users } from 'lucide-re
 /**
  * Íconos de categoría. El campo `Icon` de la categoría (se edita en Administración) elige cuál.
  *
- * Las cuatro claves de capacidad replican los glifos del portafolio de Green
+ * Las claves de capacidad replican los glifos del portafolio de Green
  * (portfolio-green-servicesv3.netlify.app): un dibujo propio de trazo fino sobre una baldosa del
- * color de la capacidad. Las familias de SmartBid corresponden así, según ese mismo portafolio:
+ * color de la capacidad. Desde el catálogo de diciembre de 2026 las familias de SmartBid son
+ * esas mismas seis capacidades:
  *
- *   Colaboración y Usuario Final → usuario
- *   Cómputo Central & Cloud      → infraestructura
- *   Ciberseguridad               → gobierno
- *   Automatización e IA          → operaciones
+ *   Usuario Final & Productividad   → usuario
+ *   Infraestructura & Multicloud    → infraestructura
+ *   Gobierno & Ciberseguridad       → gobierno
+ *   Operaciones Inteligentes        → operaciones
+ *   Continuidad & Ciberresiliencia  → continuidad
+ *   IA                              → ia
  *
  * Las claves anteriores (server, tasks…) siguen mostrando su ícono de Lucide.
  */
@@ -61,6 +64,34 @@ const GLYPHS: Record<string, { color: string; label: string; paths: ReactNode }>
         <circle className="s2 dash" cx="24" cy="23.4" r="9.2" />
         <path d="m19.6 23.6 3.2 3.2 6.2-6.4" />
         <circle className="f" cx="24" cy="14.2" r="1.6" />
+      </>
+    ),
+  },
+  /* Un ciclo sin cortes alrededor de un latido: el negocio sigue funcionando */
+  continuidad: {
+    color: '#E3264B',
+    label: 'Continuidad & Ciberresiliencia',
+    paths: (
+      <>
+        <path className="s2" d="M32 10.14A16 16 0 1 1 16 10.14" />
+        <path d="M11.4 9.7 16 10.14l-2 4.4" />
+        <path d="M12.6 25h5.6l2.6-5.6 3.6 10.6 3-7.6 2 2.6h5.8" />
+        <circle className="f" cx="24" cy="7.6" r="1.7" />
+      </>
+    ),
+  },
+  /* Seis nodos conectados alrededor de una chispa: el núcleo que conecta todo */
+  ia: {
+    color: '#B533DE',
+    label: 'IA',
+    paths: (
+      <>
+        <path className="s2" d="M24 9 37 16.5V31.5L24 39 11 31.5V16.5z" />
+        <path className="s2" d="M24 9v5M37 16.5l-4.3 2.5M37 31.5 32.7 29M24 39v-5M11 31.5l4.3-2.5M11 16.5l4.3 2.5" />
+        {[[24, 9], [37, 16.5], [37, 31.5], [24, 39], [11, 31.5], [11, 16.5]].map(([cx, cy]) => (
+          <circle key={`${cx}-${cy}`} className="f" cx={cx} cy={cy} r="2.5" />
+        ))}
+        <path className="f" d="M24 16.8c.7 4.6 2.6 6.5 7.2 7.2-4.6.7-6.5 2.6-7.2 7.2-.7-4.6-2.6-6.5-7.2-7.2 4.6-.7 6.5-2.6 7.2-7.2z" />
       </>
     ),
   },

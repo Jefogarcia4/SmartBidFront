@@ -246,6 +246,8 @@ export interface CreateProductDto extends ProductSheetDto {
 export interface UpdateProductDto extends ProductSheetDto {
   name: string;
   isActive: boolean;
+  /** Se cotiza colgado de un base. Si el tipo es de add-on, el API lo fuerza a true. */
+  isAddOn?: boolean;
 }
 
 export interface PricingSettingsDto {

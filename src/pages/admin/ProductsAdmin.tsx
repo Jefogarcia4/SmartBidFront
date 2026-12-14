@@ -132,9 +132,15 @@ export function ProductsAdmin({ notify }: Props) {
     return categories.map((c) => ({ category: c, subs: byCat.get(c.categoryId) ?? [] }));
   }, [categories, subcategories]);
 
-  /** El tipo manda sobre isAddOn: el API lo deriva igual, aquí solo se refleja en la UI. */
   const selectedType = (f: ProductForm) =>
     packageTypes.find((t) => t.packageTypeId === f.packageTypeId) ?? null;
+
+  /**
+   * Add-on = se cotiza colgado de un paquete base. Lo es si se marca o si su tipo es de add-on
+   * (en ese caso no se puede desmarcar). El API aplica la misma regla.
+   */
+  const addOnByType = (f: ProductForm) => selectedType(f)?.isAddOnType === true;
+  const effectiveAddOn = (f: ProductForm) => addOnByType(f) || f.isAddOn;
 
   function openForm(p: ProductDto) {
     const hours: Record<number, string> = {};
@@ -184,14 +190,13 @@ export function ProductsAdmin({ notify }: Props) {
           : { priceCOP: Number(form.price) }),
       };
       if (form.id == null) {
-        const type = selectedType(form);
         await catalogApi.createProduct({
           ...base,
           code: form.code,
-          isAddOn: type ? type.isAddOnType : form.isAddOn,
+          isAddOn: effectiveAddOn(form),
         });
       } else {
-        await catalogApi.updateProduct(form.id, { ...base, isActive: form.isActive });
+        await catalogApi.updateProduct(form.id, { ...base, isActive: form.isActive, isAddOn: effectiveAddOn(form) });
       }
       notify('Producto guardado');
       setForm(null);
@@ -439,7 +444,7 @@ export function ProductsAdmin({ notify }: Props) {
                       ))}
                     </select>
                     <span className="field-hint">
-                      {selectedType(form)?.isAddOnType
+                      {effectiveAddOn(form)
                         ? 'Se cotiza como complemento de un paquete base.'
                         : 'Se cotiza por sí solo.'}
                     </span>
@@ -568,17 +573,19 @@ export function ProductsAdmin({ notify }: Props) {
                   </div>
                 </div>
 
+                <label className="checkbox-field">
+                  <input
+                    type="checkbox"
+                    checked={effectiveAddOn(form)}
+                    disabled={addOnByType(form)}
+                    onChange={(e) => setForm({ ...form, isAddOn: e.target.checked })}
+                  />
+                  Es un add-on (se cotiza colgado de un paquete base)
+                  {addOnByType(form) && <span className="muted"> · lo define el tipo</span>}
+                </label>
+
                 {form.id == null
-                  ? selectedType(form) == null && (
-                      <label className="checkbox-field">
-                        <input
-                          type="checkbox"
-                          checked={form.isAddOn}
-                          onChange={(e) => setForm({ ...form, isAddOn: e.target.checked })}
-                        />
-                        Es un add-on (requiere paquete base)
-                      </label>
-                    )
+                  ? null
                   : (
                       <label className="checkbox-field">
                         <input
